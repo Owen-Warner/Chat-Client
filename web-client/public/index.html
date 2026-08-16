@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Matrix Chat</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #1a1b1e;
+    --surface: #25262b;
+    --surface2: #2c2e33;
+    --border: #373a40;
+    --accent: #4dabf7;
+    --accent-hover: #74c0fc;
+    --text: #c1c2c5;
+    --text-bright: #e8eaed;
+    --text-dim: #5c5f66;
+    --danger: #ff6b6b;
+    --success: #69db7c;
+    --warn: #ffd43b;
+    --active: #1864ab;
+    --radius: 8px;
+    --sidebar-w: 260px;
+  }
+
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; }
+
+  /* ── Login ── */
+  #login-screen {
+    display: flex; align-items: center; justify-content: center; height: 100%;
+  }
+  .login-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 40px 48px; width: 360px;
+  }
+  .login-card h1 { font-size: 22px; color: var(--text-bright); margin-bottom: 20px; }
+  .tab-row { display: flex; gap: 0; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
+  .tab-btn { flex: 1; padding: 8px; background: none; border: none; border-bottom: 2px solid transparent; color: var(--text-dim); font-size: 14px; font-weight: 500; cursor: pointer; transition: color .15s, border-color .15s; margin-bottom: -1px; }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .form-group { margin-bottom: 16px; }
+  .form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+  .form-group input, .form-group select {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text-bright); padding: 9px 12px; font-size: 14px; outline: none;
+    transition: border-color .15s;
+  }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 9px 16px; border-radius: 6px; border: none; cursor: pointer; font-size: 14px;
+    font-weight: 500; transition: background .15s, opacity .15s; white-space: nowrap;
+  }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover:not(:disabled) { background: var(--surface2); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-danger:hover:not(:disabled) { opacity: .85; }
+  .btn-full { width: 100%; }
+
+  /* ── App shell ── */
+  #app { display: none; height: 100%; flex-direction: column; }
+  #app.visible { display: flex; }
+
+  header {
+    display: flex; align-items: center; gap: 12px; padding: 0 16px;
+    height: 52px; background: var(--surface); border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  header .title { font-size: 16px; font-weight: 700; color: var(--text-bright); flex: 1; }
+  header .user-id { font-size: 12px; color: var(--text-dim); }
+
+  .layout { display: flex; flex: 1; overflow: hidden; }
+
+  /* ── Sidebar ── */
+  aside {
+    width: var(--sidebar-w); background: var(--surface); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .sidebar-actions { padding: 10px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--border); }
+  .room-list { flex: 1; overflow-y: auto; padding: 6px 0; }
+  .room-item {
+    display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer;
+    border-left: 3px solid transparent; transition: background .1s;
+  }
+  .room-item:hover { background: var(--surface2); }
+  .room-item.active { background: rgba(77,171,247,.1); border-left-color: var(--accent); }
+  .room-item .room-name { font-weight: 500; color: var(--text-bright); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .room-item .room-id { font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .room-item .active-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+
+  /* ── Main ── */
+  main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  .room-header {
+    display: flex; align-items: center; gap: 10px; padding: 12px 16px;
+    border-bottom: 1px solid var(--border); flex-shrink: 0; background: var(--surface);
+  }
+  .room-header h2 { font-size: 16px; color: var(--text-bright); flex: 1; }
+  .badge {
+    font-size: 11px; padding: 2px 8px; border-radius: 12px; font-weight: 600;
+    background: var(--surface2); color: var(--text-dim); border: 1px solid var(--border);
+  }
+  .badge.public { background: rgba(105,219,124,.15); color: var(--success); border-color: rgba(105,219,124,.3); }
+  .badge.invite { background: rgba(255,107,107,.15); color: var(--danger); border-color: rgba(255,107,107,.3); }
+
+  .messages-area { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 2px; }
+
+  .empty-state { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--text-dim); }
+
+  .msg-group { margin-bottom: 12px; }
+  .msg-meta { font-size: 12px; color: var(--text-dim); margin-bottom: 3px; }
+  .msg-meta .sender { font-weight: 600; color: var(--accent); margin-right: 6px; }
+  .msg-meta .time { color: var(--text-dim); }
+  .msg-bubble {
+    background: var(--surface); border-radius: 0 6px 6px 6px;
+    padding: 8px 12px; display: inline-block; max-width: 680px;
+    line-height: 1.5; word-break: break-word; color: var(--text-bright);
+    border: 1px solid var(--border);
+  }
+  .msg-bubble.own { background: rgba(77,171,247,.12); border-color: rgba(77,171,247,.25); }
+  .msg-bubble-wrap { display: inline-flex; align-items: flex-start; gap: 6px; }
+  .msg-edited-label { font-size: 11px; color: var(--text-dim); }
+  .msg-deleted { color: var(--text-dim); font-style: italic; font-size: 13px; }
+  .msg-actions {
+    display: flex; gap: 4px; align-items: center;
+    opacity: 0; transition: opacity .15s; padding-top: 4px;
+  }
+  .msg-group:hover .msg-actions { opacity: 1; }
+  .msg-action-btn {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 4px;
+    color: var(--text-dim); cursor: pointer; font-size: 13px; padding: 2px 6px;
+    transition: background .1s, color .1s;
+  }
+  .msg-action-btn:hover { background: var(--surface); color: var(--text-bright); border-color: var(--accent); }
+  .msg-img { max-width: 400px; max-height: 300px; border-radius: 6px; display: block; }
+  .msg-reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; padding-left: 2px; }
+  .reaction-pill {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 12px;
+    padding: 2px 8px; font-size: 13px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px;
+    color: var(--text-bright); transition: border-color .1s;
+  }
+  .reaction-pill:hover { border-color: var(--accent); }
+  .reaction-pill.reacted { background: rgba(77,171,247,.15); border-color: rgba(77,171,247,.4); }
+  .reaction-count { font-size: 11px; color: var(--text-dim); }
+  .emoji-picker-wrap { position: relative; display: inline-block; }
+  .emoji-picker-wrap > summary { list-style: none; }
+  .emoji-picker-wrap > summary::-webkit-details-marker { display: none; }
+  .emoji-picker {
+    position: absolute; bottom: calc(100% + 4px); left: 0;
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px; display: flex; flex-wrap: wrap; gap: 2px; width: 176px;
+    z-index: 10; box-shadow: 0 4px 12px rgba(0,0,0,.3);
+  }
+  .emoji-option { cursor: pointer; font-size: 18px; padding: 3px; border-radius: 4px; user-select: none; }
+  .emoji-option:hover { background: var(--surface); }
+  .msg-group:has(.emoji-picker-wrap[open]) .msg-actions { opacity: 1; }
+  #edit-indicator {
+    display: flex; align-items: center; gap: 10px;
+    padding: 5px 16px; background: rgba(77,171,247,.08);
+    border-top: 1px solid rgba(77,171,247,.25);
+    font-size: 12px; color: var(--accent); flex-shrink: 0;
+  }
+
+  .compose-bar {
+    display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border);
+    background: var(--surface); flex-shrink: 0; flex-wrap: wrap;
+  }
+  .compose-bar textarea {
+    flex: 1; min-width: 200px; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text-bright); padding: 9px 12px; font-size: 14px;
+    resize: none; outline: none; font-family: inherit; height: 40px; line-height: 1.4;
+    transition: border-color .15s;
+  }
+  .compose-bar textarea:focus { border-color: var(--accent); }
+  .compose-actions { display: flex; gap: 6px; align-items: flex-end; flex-wrap: wrap; }
+
+  /* ── Placeholder ── */
+  .no-room { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--text-dim); flex-direction: column; gap: 8px; }
+  .no-room .hint { font-size: 12px; }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    padding: 10px 20px; border-radius: 6px; font-size: 13px; font-weight: 500;
+    max-width: 480px; text-align: center; pointer-events: none; opacity: 0;
+    transition: opacity .25s; z-index: 9999;
+  }
+  #toast.show { opacity: 1; }
+  #toast.error { background: var(--danger); color: #fff; }
+  #toast.success { background: var(--success); color: #000; }
+  #toast.info { background: var(--surface2); color: var(--text-bright); border: 1px solid var(--border); }
+
+  /* ── Modal ── */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex;
+    align-items: center; justify-content: center; z-index: 1000; padding: 16px;
+  }
+  .hidden { display: none !important; }
+  .modal-backdrop.hidden { display: none; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 28px 32px; width: 100%; max-width: 480px;
+  }
+  .modal h3 { font-size: 16px; color: var(--text-bright); margin-bottom: 20px; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+  .modal pre { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 12px; white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.6; max-height: 300px; overflow-y: auto; color: var(--text-bright); font-family: inherit; }
+
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .toggle-row:last-child { border-bottom: none; }
+  .toggle-row label { font-size: 13px; color: var(--text-bright); }
+  .toggle { width: 40px; height: 22px; border-radius: 11px; border: none; cursor: pointer; transition: background .2s; position: relative; flex-shrink: 0; }
+  .toggle.on { background: var(--accent); }
+  .toggle.off { background: var(--border); }
+
+  .btn.recording { background: var(--danger); color: #fff; }
+
+  .msg-pinned-badge { font-size: 11px; color: var(--warn); margin-left: 6px; }
+  .msg-bubble.pinned { border-color: rgba(255,212,59,.4); background: rgba(255,212,59,.04); }
+
+  .room-settings-wrap { position: relative; }
+  .room-settings-dropdown {
+    position: absolute; top: calc(100% + 6px); right: 0;
+    background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 4px; min-width: 150px; z-index: 200;
+    box-shadow: 0 4px 16px rgba(0,0,0,.35);
+  }
+  .room-settings-item {
+    display: block; width: 100%; text-align: left; padding: 8px 14px;
+    border-radius: 4px; border: none; background: none;
+    color: var(--text-bright); cursor: pointer; font-size: 13px;
+    transition: background .1s;
+  }
+  .room-settings-item:hover { background: var(--surface); }
+  .room-settings-item.danger { color: var(--danger); }
+  .room-settings-item.danger:hover { background: rgba(255,107,107,.1); }
+
+  .scrollbar-thin::-webkit-scrollbar { width: 6px; }
+  .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+  .scrollbar-thin::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── Spinner ── */
+  .spinner {
+    width: 32px; height: 32px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Light mode ── */
+  body.light {
+    --bg: #f8f9fa; --surface: #ffffff; --surface2: #f1f3f5;
+    --border: #dee2e6; --accent: #228be6; --accent-hover: #1c7ed6;
+    --text: #495057; --text-bright: #212529; --text-dim: #868e96;
+    --active: #1971c2;
+  }
+
+  /* ── Party mode ── */
+  @keyframes rainbow-text {
+    0%,100%{ color:#ff6b6b } 16%{ color:#ffd43b } 33%{ color:#69db7c }
+    50%{ color:#4dabf7 } 66%{ color:#cc5de8 } 83%{ color:#ff922b }
+  }
+  @keyframes confetti-fall {
+    0%  { transform: translateY(-40px) rotate(0deg); opacity:1; }
+    100%{ transform: translateY(105vh) rotate(720deg); opacity:0; }
+  }
+  body.party .title      { animation: rainbow-text 1.5s linear infinite; }
+  body.party header      { border-bottom: 3px solid; animation: rainbow-text 1.5s linear infinite; }
+  body.party .msg-bubble { border-color: currentColor; }
+  #party-overlay {
+    position:fixed; inset:0; pointer-events:none; z-index:9998; overflow:hidden;
+  }
+  #party-overlay span {
+    position:absolute; top:-40px;
+    animation: confetti-fall linear infinite;
+  }
+</style>
+</head>
+<body>
+
+<!-- Login -->
+<div id="login-screen">
+  <div class="login-card">
+    <h1>Matrix Chat</h1>
+    <div class="tab-row">
+      <button class="tab-btn active" id="tab-login">Sign in</button>
+      <button class="tab-btn" id="tab-register">Register</button>
+    </div>
+    <div class="form-group">
+      <label>Username</label>
+      <input id="login-user" type="text" placeholder="alice" autocomplete="username" />
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password" />
+    </div>
+    <button class="btn btn-primary btn-full" id="login-btn">Sign in</button>
+  </div>
+</div>
+
+<!-- App shell -->
+<div id="app">
+  <header>
+    <span class="title">Matrix Chat</span>
+    <span class="user-id" id="header-user"></span>
+    <button class="btn btn-ghost" id="settings-btn">⚙</button>
+    <button class="btn btn-ghost" id="logout-btn">Logout</button>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div class="sidebar-actions">
+        <button class="btn btn-primary" id="create-room-btn">+ New Room</button>
+        <button class="btn btn-ghost" id="join-room-btn">Join Room</button>
+      </div>
+      <div class="room-list scrollbar-thin" id="room-list"></div>
+    </aside>
+
+    <main id="main-area">
+      <div class="no-room">
+        <div>Select a room from the sidebar</div>
+        <div class="hint">or create / join one</div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- Modal: Create Room -->
+<div class="modal-backdrop hidden" id="modal-create">
+  <div class="modal">
+    <h3>Create New Room</h3>
+    <div class="form-group">
+      <label>Room Name</label>
+      <input id="create-name" type="text" placeholder="e.g. general" />
+    </div>
+    <div class="form-group">
+      <label>Visibility</label>
+      <select id="create-vis">
+        <option value="public">Public (anyone can join)</option>
+        <option value="private">Private (invite only)</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="create-cancel">Cancel</button>
+      <button class="btn btn-primary" id="create-confirm">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Join Room -->
+<div class="modal-backdrop hidden" id="modal-join">
+  <div class="modal">
+    <h3>Join a Room</h3>
+    <div class="form-group">
+      <label>Room ID or Alias</label>
+      <input id="join-id" type="text" placeholder="!abc123:example.com" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="join-cancel">Cancel</button>
+      <button class="btn btn-primary" id="join-confirm">Join</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Permissions -->
+<div class="modal-backdrop hidden" id="modal-perms">
+  <div class="modal">
+    <h3>Room Permissions</h3>
+    <div style="font-size:12px;color:var(--text-dim);margin-bottom:16px;word-break:break-all;" id="perms-room-id"></div>
+    <div class="toggle-row">
+      <label>Default can read (public join)</label>
+      <button class="toggle" id="perm-read"></button>
+    </div>
+    <div class="toggle-row">
+      <label>Default can post</label>
+      <button class="toggle" id="perm-post"></button>
+    </div>
+    <div style="margin-top:16px;">
+      <div class="form-group">
+        <label>Per-user override — User ID</label>
+        <input id="perm-user-id" type="text" placeholder="@bob:example.com" />
+      </div>
+      <div class="form-group">
+        <label>Override</label>
+        <select id="perm-user-val">
+          <option value="allow">Allow post</option>
+          <option value="deny">Deny post</option>
+          <option value="remove">Remove override</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;">
+        <button class="btn btn-ghost" id="perm-user-apply">Apply Override</button>
+        <button class="btn btn-ghost" id="perm-invite-btn">Invite to Room</button>
+        <button class="btn btn-danger" id="perm-kick-btn">Kick User</button>
+        <button class="btn btn-danger" id="perm-ban-btn">Ban User</button>
+        <button class="btn btn-ghost" id="perm-unban-btn">Unban User</button>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="perms-cancel">Cancel</button>
+      <button class="btn btn-primary" id="perms-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Pinned Messages -->
+<div class="modal-backdrop hidden" id="modal-pinned">
+  <div class="modal" style="max-width:520px;">
+    <h3>📌 Pinned Messages</h3>
+    <div id="pinned-list" style="margin-top:8px;max-height:400px;overflow-y:auto;"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="pinned-close">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Members -->
+<div class="modal-backdrop hidden" id="modal-members">
+  <div class="modal" style="max-width:400px;">
+    <h3>Room Members</h3>
+    <div id="members-list" style="margin-top:8px;max-height:360px;overflow-y:auto;"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="members-close">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Nickname -->
+<div class="modal-backdrop hidden" id="modal-nickname">
+  <div class="modal" style="max-width:360px;">
+    <h3>Set Room Nickname</h3>
+    <div style="font-size:12px;color:var(--text-dim);margin-bottom:16px;">
+      Only applies in this room.
+      <div id="nickname-room-id" style="margin-top:4px;word-break:break-all;"></div>
+    </div>
+    <div class="form-group">
+      <label>Nickname</label>
+      <input id="nickname-input" type="text" placeholder="Enter your nickname for this room" />
+    </div>
+    <div class="form-group">
+      <label>Name color</label>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <input id="nickname-color" type="color" style="width:40px;height:32px;padding:2px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);cursor:pointer;" />
+        <button class="btn btn-ghost" id="nickname-color-reset" style="font-size:12px;padding:4px 10px;">Reset to default</button>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="nickname-cancel">Cancel</button>
+      <button class="btn btn-primary" id="nickname-confirm">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Summary -->
+<div class="modal-backdrop hidden" id="modal-summary">
+  <div class="modal" style="max-width:560px;">
+    <h3>Thread Summary</h3>
+
+    <label style="display:block;margin-bottom:6px;font-size:12px;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:.05em;">
+      Custom instructions (optional)
+    </label>
+    <textarea id="summary-instructions"
+              placeholder="e.g. Focus on action items. Respond in bullet points."
+              style="width:100%;box-sizing:border-box;resize:vertical;min-height:60px;
+                     margin-bottom:16px;padding:9px 12px;border-radius:6px;font-size:14px;
+                     background:var(--surface2);color:var(--text-bright);border:1px solid var(--border);
+                     font-family:inherit;outline:none;transition:border-color .15s;"
+              onfocus="this.style.borderColor='var(--accent)'"
+              onblur="this.style.borderColor='var(--border)'"></textarea>
+
+    <div id="summary-spinner" class="hidden" style="text-align:center;padding:24px 0 8px;">
+      <div class="spinner"></div>
+      <p style="margin-top:10px;color:var(--text-dim);font-size:13px;">Generating summary…</p>
+    </div>
+
+    <pre id="summary-text" style="white-space:pre-wrap;max-height:300px;overflow-y:auto"></pre>
+
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="summary-close">Close</button>
+      <button class="btn btn-primary" id="summary-regen">Regenerate</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Settings -->
+<div class="modal-backdrop hidden" id="modal-settings">
+  <div class="modal" style="max-width:420px;">
+    <h3>Settings</h3>
+
+    <div style="margin-bottom:20px;padding:10px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;">
+      <div style="font-size:11px;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;">Logged in as</div>
+      <div id="settings-user-id" style="font-size:13px;color:var(--text-bright);word-break:break-all;"></div>
+    </div>
+
+    <div style="font-size:11px;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">Appearance</div>
+    <div class="toggle-row">
+      <label>Theme</label>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-primary" id="theme-dark-btn">Dark</button>
+        <button class="btn btn-ghost" id="theme-light-btn">Light</button>
+      </div>
+    </div>
+    <div class="toggle-row" style="margin-bottom:20px;">
+      <label>Party Mode</label>
+      <button class="toggle off" id="party-toggle"></button>
+    </div>
+
+    <div style="font-size:11px;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">AI Assistance</div>
+    <div class="toggle-row">
+      <div>
+        <label>Autocorrect (Speech)</label>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:2px;">Corrects grammar via Ollama after speech recognition.</div>
+      </div>
+      <button class="toggle off" id="autocorrect-speech-toggle"></button>
+    </div>
+    <div class="toggle-row" style="margin-bottom:20px;">
+      <div>
+        <label>Autocorrect (Typed)</label>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:2px;">Corrects grammar via Ollama before sending typed messages.</div>
+      </div>
+      <button class="toggle off" id="autocorrect-typed-toggle"></button>
+    </div>
+
+    <div style="font-size:11px;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">Messaging</div>
+    <div class="toggle-row">
+      <div>
+        <label>Emoji Translation</label>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:2px;">Converts typed messages to emojis via Ollama.</div>
+      </div>
+      <button class="toggle off" id="emojify-toggle"></button>
+    </div>
+    <div class="toggle-row" style="margin-bottom:20px;">
+      <div>
+        <label>Message Decoration</label>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:2px;">Adds emoji, icons, and styling to messages based on content via Ollama.</div>
+      </div>
+      <button class="toggle off" id="decorate-toggle"></button>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="settings-close">Done</button>
+    </div>
+  </div>
+</div>
+
+<div id="party-overlay"></div>
+
+<script type="module" src="dist/app.js"></script>
+</body>
+</html>

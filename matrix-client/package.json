@@ -1,0 +1,19 @@
+{
+  "name": "matrix-chat-client",
+  "version": "1.0.0",
+  "description": "CLI client for a Matrix homeserver implementing the chat-client SERVER-API.md feature set",
+  "private": true,
+  "scripts": {
+    "start": "ts-node index.ts",
+    "build": "tsc",
+    "run:built": "node dist/index.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.7.0"
+  }
+}
